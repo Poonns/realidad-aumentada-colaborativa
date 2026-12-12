@@ -1,0 +1,7 @@
+.git
+**/__pycache__
+**/*.pyc
+resultados
+tests
+*.md
+.DS_Store

@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <title>RAC Studio</title>
+  </head>
+  <body>
+    <header class="topbar" id="app-header" hidden>
+      <div class="brand"><span class="mark" aria-hidden="true"></span><span>RAC <strong>Studio</strong></span></div>
+      <button id="demo-home" type="button">Configurar</button>
+      <div class="frame-counter" aria-label="Rendimiento de renderizado" hidden>
+        <span><output id="fps">—</output> FPS</span>
+        <span><output id="frame">—</output> ms</span>
+      </div>
+    </header>
+    <main id="workflow">
+      <section id="setup-view" class="workflow-view" aria-labelledby="setup-title">
+        <div class="workflow-card">
+          <h1 id="setup-title" tabindex="-1">Nueva simulación</h1>
+          <form id="study-form">
+            <div class="parameters">
+              <label>Clientes <span>N</span><input name="n" type="number" min="1" value="100" required></label>
+              <label>Tamaño de grupo <span>V</span><select name="v"><option>25</option><option selected>50</option><option>75</option><option>100</option><option>125</option><option>150</option><option>175</option><option>200</option><option>225</option><option>250</option><option>300</option></select></label>
+              <label>Iteraciones <span>I</span><select name="i"><option selected>1</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label>
+            </div>
+            <div class="workflow-row">
+              <label for="study-scope">Entorno</label>
+              <select id="study-scope" name="scope"><option value="local">Local</option><option value="distribuido">Distribuido</option></select>
+            </div>
+            <fieldset id="distributed-options" hidden disabled>
+              <legend>Equipos participantes</legend>
+              <label>IPv4 LAN del servidor <input name="host" inputmode="decimal" placeholder="192.168.1.10" required></label>
+              <label>Ordenadores generadores <input name="machines" type="number" min="1" max="64" value="2" required></label>
+              <label>Workers del servidor <select name="workers"><option>1</option><option>2</option><option>4</option><option selected>6</option><option>8</option><option>16</option></select></label>
+              <label>Generador en este ordenador <select id="local-generator"><option value="0">Ninguno</option></select></label>
+              <label class="local-server-option"><input id="local-server" type="checkbox"> Servidor en este ordenador</label>
+              <label class="local-server-option"><input id="lan-recording" type="checkbox" checked> Grabar para reproducir</label>
+              <div id="team-options" aria-label="Cuotas por equipo"></div>
+            </fieldset>
+            <p id="study-estimate" class="muted" aria-live="polite"></p>
+            <button class="primary" type="submit" id="study-start">Ejecutar simulación</button>
+          </form>
+          <p class="muted" id="study-status" role="status"></p>
+          <button type="button" id="study-resume" hidden>Reanudar seguimiento</button>
+          <pre id="study-plan" hidden></pre>
+          <footer class="setup-links">
+            <button id="open-study" type="button">Historial</button>
+            <button id="open-storage" type="button">Almacenamiento</button>
+            <button id="open-saturation" type="button">Banco de saturación</button>
+            <button id="open-inspector" type="button" aria-controls="run-inspector" aria-expanded="false" hidden>Importar informes</button>
+          </footer>
+        </div>
+      </section>
+      <section id="live-view" class="workflow-view" aria-labelledby="live-title" hidden>
+        <div class="workflow-card">
+          <h1 id="live-title" tabindex="-1">Simulación en curso</h1>
+          <div class="workflow-row"><p id="live-phase" role="status"></p><time id="live-time">—</time></div>
+          <progress id="live-progress" aria-label="Progreso de las iteraciones"></progress>
+          <dl id="live-counts" class="live-counts"></dl>
+          <section id="live-registration" aria-labelledby="live-registration-title" hidden>
+            <h2 id="live-registration-title">REGISTRO</h2>
+            <dl id="live-registration-counts" class="live-counts"></dl>
+            <p id="live-registration-notice" role="alert" hidden></p>
+          </section>
+          <div id="lan-live" hidden>
+            <ul id="lan-teams" aria-label="Participantes"></ul>
+            <details id="lan-instructions"><summary>Comandos del despliegue</summary><pre id="lan-commands"></pre></details>
+            <div class="workflow-row">
+              <button id="lan-start" type="button" hidden>Iniciar prueba</button>
+              <button id="lan-discard" type="button" hidden>Descartar sesión incompleta</button>
+            </div>
+            <p id="lan-error" role="status"></p>
+            <button id="lan-retry" type="button" hidden>Reintentar importación</button>
+          </div>
+          <div class="workflow-row">
+            <button type="button" id="study-cancel">Cancelar simulación</button>
+            <button type="button" id="study-home">Volver al inicio</button>
+          </div>
+          <p id="live-error" role="status"></p>
+        </div>
+      </section>
+    </main>
+    <main class="studio" id="studio" hidden>
+      <section class="viewport" aria-labelledby="title">
+        <canvas id="view" aria-label="Vista tridimensional del servidor, los grupos y los clientes RAC"></canvas>
+        <div class="overview" id="scene-overview" hidden>
+          <h1 id="title" tabindex="-1">Resultado</h1>
+          <p id="scene-mode" class="scene-state"></p>
+          <dl>
+            <div><dt>Clientes</dt><dd id="clients-total">10.000</dd></div>
+            <div><dt>Grupos</dt><dd id="groups-total">200</dd></div>
+            <div><dt>Por grupo</dt><dd id="group-size-total">50</dd></div>
+          </dl>
+        </div>
+        <div class="result-chrome" id="result-actions" hidden>
+          <button id="new-run" class="back-to-setup" type="button"><span aria-hidden="true">‹</span> Configurar</button>
+          <div class="result-tools" aria-label="Controles de la escena">
+            <span id="replay-config" class="session-config"></span>
+            <form id="replay-group" class="group-picker" hidden>
+              <label for="replay-group-id">Grupo</label>
+              <input id="replay-group-id" type="number" min="1" value="1" required>
+              <button type="submit">Enfocar</button>
+            </form>
+            <label class="field" id="replay-trail-field" hidden>Estelas <select id="replay-trail-limit">
+              <option value="auto">Automático</option>
+            </select></label>
+            <button id="visual-overview" type="button" hidden>Vista general</button>
+            <button id="replay-inspect" aria-controls="scene-controls" aria-expanded="false" type="button" hidden>Expiraciones</button>
+            <button id="result-reports" type="button" hidden>Expiraciones</button>
+            <button id="open-resources" type="button" aria-controls="result-resources" aria-expanded="false" hidden>Recursos</button>
+            <button id="open-graphs" type="button" aria-controls="result-graphs" aria-expanded="false" hidden>Gráficas</button>
+          </div>
+        </div>
+        <p id="result-note" class="scene-state" role="status" hidden></p>
+        <div id="server-label" class="server-label" hidden><span>Servidor</span></div>
+        <div id="emitter-label" class="server-label emitter-label" hidden><span></span></div>
+        <footer class="view-footer">
+          <div class="view-legends">
+            <ul class="legend origin-legend" id="origin-legend" aria-label="PC generador" hidden></ul>
+            <ul class="legend" id="traffic-legend" aria-label="Mensajes UDP">
+              <li><span aria-hidden="true" class="swatch position"></span> POSICION → servidor</li>
+              <li><span aria-hidden="true" class="swatch position-forward"></span> POSICION → vecinos</li>
+              <li><span aria-hidden="true" class="swatch ack"></span> ACK vecino → servidor</li>
+              <li><span aria-hidden="true" class="swatch ack-forward"></span> ACK servidor → emisor</li>
+              <li id="metrics-legend" hidden><span aria-hidden="true" class="swatch metrics"></span> <span id="metrics-legend-label">MÉTRICAS</span></li>
+            </ul>
+          </div>
+          <p class="help">Arrastra para rotar · Rueda o pellizca para acercar</p>
+        </footer>
+        <section id="client-card" aria-labelledby="client-card-title" hidden>
+          <div class="inspector-header"><h2 id="client-card-title"></h2><button id="client-card-close" type="button">Cerrar</button></div>
+          <div id="client-iterations" class="client-iterations" aria-label="Iteraciones del cliente"></div>
+          <dl id="client-card-data"></dl>
+          <p id="client-card-coverage" class="inspector-note"></p>
+          <div class="client-card-actions">
+            <button id="client-card-follow" type="button">Seguir operación</button>
+            <button id="client-card-slow" type="button">Cámara lenta</button>
+            <button id="client-card-technical" type="button">Detalle técnico</button>
+          </div>
+        </section>
+        <div id="replay-timeline" hidden>
+          <div>
+            <button id="replay-back" type="button" aria-label="Retroceder medio segundo">‹</button>
+            <button id="replay-play" type="button">Reproducir</button>
+            <button id="replay-next" type="button" aria-label="Avanzar medio segundo">›</button>
+            <select id="replay-speed" aria-label="Velocidad">
+              <option value="0.001">0,001×</option><option value="0.005">0,005×</option>
+              <option value="0.01">0,01×</option><option value="0.05">0,05×</option><option value=".25">0,25×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option>
+            </select>
+            <span id="replay-phase"></span>
+            <output id="replay-time"></output>
+          </div>
+          <input type="range" id="replay-seek" aria-label="Tiempo registrado" min="0" max="0" step=".001" value="0">
+        </div>
+        <p class="run-unavailable" id="run-no-layout" hidden></p>
+        <p class="error" id="error" role="alert" hidden></p>
+      </section>
+
+      <aside class="controls" id="scene-controls" aria-labelledby="controls-title" hidden>
+        <details class="visual-controls" id="visual-effects" hidden>
+          <summary>Vista y efectos</summary>
+          <div class="visual-options">
+            <label class="visual-toggle"><input id="auto-orbit" type="checkbox"> Auto-orbit</label>
+            <div class="field range-field">
+              <label for="orbit-speed">Velocidad de órbita</label><output id="orbit-speed-value">1,7°/s</output>
+              <input id="orbit-speed" type="range" min="0.6" max="3" step="0.1" value="1.7">
+            </div>
+            <p class="visual-status" id="orbit-status" role="status">Auto-orbit desactivado</p>
+            <label class="visual-toggle"><input id="active-clients" type="checkbox" checked> Halos de clientes activos</label>
+            <label class="visual-toggle"><input id="active-groups" type="checkbox" checked> Pulso de grupos activos</label>
+            <div class="field range-field">
+              <label for="effect-intensity">Intensidad de efectos</label><output id="effect-intensity-value">75 %</output>
+              <input id="effect-intensity" type="range" min="0" max="1" step="0.05" value="0.75">
+            </div>
+            <div class="field select-field">
+              <label for="visual-quality">Calidad</label>
+              <select id="visual-quality"><option value="auto">Automática</option><option value="light">Ligera</option></select>
+            </div>
+            <div class="field select-field">
+              <label for="resolution">Resolución</label>
+              <select id="resolution">
+                <option value="0.75">0,75×</option><option value="1" selected>1×</option>
+                <option value="1.5">1,5×</option><option value="2">2×</option>
+              </select>
+            </div>
+          </div>
+        </details>
+        <div id="demo-controls">
+          <h2 id="controls-title">Escena</h2>
+          <div class="field select-field">
+            <label for="count">Clientes</label>
+            <select id="count">
+              <option value="1000">1.000</option>
+              <option value="5000">5.000</option>
+              <option value="10000" selected>10.000</option>
+              <option value="50000">50.000</option>
+              <option value="100000">100.000</option>
+              <option value="200000">200.000</option>
+              <option value="250000">250.000</option>
+            </select>
+          </div>
+          <fieldset class="field group-field">
+            <legend>Clientes por grupo</legend>
+            <div class="segments">
+              <label><input type="radio" name="group-size" value="25"><span>25</span></label>
+              <label><input type="radio" name="group-size" value="50" checked><span>50</span></label>
+              <label><input type="radio" name="group-size" value="100"><span>100</span></label>
+            </div>
+          </fieldset>
+          <div class="sliders">
+            <div class="field range-field">
+              <label for="speed">Velocidad del tráfico</label><output id="speed-value">1×</output>
+              <input type="range" id="speed" min="0.2" max="2" step="0.1" value="1">
+            </div>
+            <div class="field range-field">
+              <label for="depth">Profundidad</label><output id="depth-value">100 %</output>
+              <input type="range" id="depth" min="0.3" max="1.8" step="0.1" value="1">
+            </div>
+            <div class="field range-field">
+              <label for="glow">Resplandor</label><output id="glow-value">80 %</output>
+              <input type="range" id="glow" min="0" max="1.5" step="0.05" value="0.8">
+            </div>
+            <div class="field range-field">
+              <label for="trails">Longitud de estela</label><output id="trails-value">70 %</output>
+              <input type="range" id="trails" min="0" max="1" step="0.05" value="0.7">
+            </div>
+          </div>
+          <form id="focus-form" class="field focus-field">
+            <label for="focus">Explorar grupo</label>
+            <div class="focus-row">
+              <input type="number" id="focus" min="1" max="200" required value="1" aria-describedby="focus-status">
+              <button type="submit">Enfocar</button>
+            </div>
+            <p id="focus-status" aria-live="polite" hidden></p>
+          </form>
+          <div class="actions">
+            <button id="pause" type="button">Pausar</button>
+            <button id="reset" type="button">Vista inicial</button>
+          </div>
+          <details class="performance" id="performance">
+            <summary>Rendimiento</summary>
+            <div class="performance-values">
+              <div class="buffer-reading">Buffers de vértices <output id="buffers">—</output></div>
+            </div>
+            <button id="measure" type="button">Medir los seis tamaños</button>
+            <p id="measurement-info" aria-live="polite" hidden></p>
+            <table id="results" hidden>
+              <thead><tr><th>Clientes</th><th>FPS</th><th>P95 (ms)</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </details>
+        </div>
+        <section id="run-inspector" hidden aria-labelledby="inspector-title">
+          <div class="inspector-header">
+            <h2 id="inspector-title">Inspector de errores</h2>
+            <button id="show-demo" type="button">Cerrar</button>
+          </div>
+          <div class="inspector-import">
+            <button id="choose-folder" type="button">Abrir carpeta</button>
+            <button id="choose-files" type="button">Elegir JSON</button>
+            <input id="run-folder" type="file" webkitdirectory multiple hidden>
+            <input id="run-files" type="file" accept=".json,application/json" multiple hidden>
+          </div>
+          <p id="run-message" class="inspector-note" role="status">Elige la carpeta de una sesión RAC o sus informes JSON.</p>
+          <div id="run-content" hidden>
+            <dl class="inspector-summary" id="run-summary"></dl>
+            <p class="inspector-note" id="run-coverage"></p>
+            <details class="inspector-issues" id="run-issues" hidden>
+              <summary>Limitaciones de los informes</summary>
+              <ul id="run-issue-list"></ul>
+            </details>
+            <h3 id="run-expiry-title">Iteraciones expiradas</h3>
+            <p class="inspector-note" id="run-expiry-empty" hidden></p>
+            <ul class="inspector-list" id="run-expirations" aria-labelledby="run-expiry-title"></ul>
+            <div class="inspector-pages" id="run-pages" hidden>
+              <button id="run-prev" type="button">Anterior</button>
+              <output id="run-page"></output>
+              <button id="run-next" type="button">Siguiente</button>
+            </div>
+            <section class="inspector-case" id="run-case" aria-labelledby="run-case-title" hidden>
+              <div class="inspector-header">
+                <h3 id="run-case-title">Detalle</h3>
+                <button id="run-overview" type="button">Vista general</button>
+              </div>
+              <dl class="inspector-summary" id="run-case-summary"></dl>
+              <p id="run-pending-ids" class="inspector-note"></p>
+              <button id="run-replay-operation" type="button" hidden>Reproducir esta expiración</button>
+              <p class="inspector-note">La causa de un ACK pendiente al expirar queda indeterminada.</p>
+            </section>
+          </div>
+        </section>
+        <section id="replay-controls" hidden aria-labelledby="replay-title">
+          <div class="inspector-header"><h2 id="replay-title">Detalle técnico</h2><button id="replay-close" type="button">Cerrar</button></div>
+          <details class="capture-coverage">
+            <summary>Cobertura de la grabación</summary>
+            <p id="replay-coverage" class="inspector-note"></p>
+            <p id="replay-motion" class="inspector-note"></p>
+            <p id="replay-clocks" class="inspector-note"></p>
+            <p id="replay-trace-coverage" class="inspector-note"></p>
+            <p id="replay-drawn" class="inspector-note"></p>
+            <p id="replay-focus-coverage" class="inspector-note" hidden></p>
+          </details>
+          <form id="replay-find" class="field replay-field">
+            <label for="replay-id">ID de cliente</label><input id="replay-id" type="number" min="1" value="1" required>
+            <button type="submit">Ver cliente</button>
+          </form>
+          <form id="replay-jump" class="field replay-field">
+            <label for="replay-iteration">Iteración del cliente</label>
+            <input id="replay-iteration" type="number" min="1" value="1" required>
+            <button type="submit">Reproducir operación</button>
+          </form>
+          <label class="field replay-field" for="replay-expired">Iteración expirada</label>
+          <select id="replay-expired"><option value="">Seleccionar</option></select>
+          <div class="study-actions">
+            <button id="replay-expired-prev" type="button" hidden>Expiraciones anteriores</button>
+            <button id="replay-expired-next" type="button" hidden>Más expiraciones</button>
+          </div>
+          <p id="replay-expired-clients" class="inspector-note"></p>
+          <p id="replay-position" class="inspector-note" role="status"></p>
+          <div id="replay-client-expirations" class="compare-actions" hidden></div>
+          <details id="replay-compare">
+            <summary>Comparar clientes</summary>
+            <form id="replay-compare-form">
+              <label for="replay-compare-ids">IDs de un mismo grupo (2–5)</label>
+              <input id="replay-compare-ids" type="text" placeholder="35, 1, 2, 3, 16" required>
+              <button type="submit">Comparar</button>
+            </form>
+            <p id="replay-compare-message" class="inspector-note" role="status"></p>
+            <div id="replay-compare-view" hidden>
+              <div class="compare-actions">
+                <label for="replay-compare-span">Ventana</label>
+                <select id="replay-compare-span">
+                  <option value="0.05">50 ms</option><option value="0.2" selected>200 ms</option>
+                  <option value="2">2 s</option><option value="0">Toda</option>
+                </select>
+                <button id="replay-compare-slow" type="button">0,01×</button>
+              </div>
+              <div class="compare-actions">
+                <button id="replay-compare-prev" type="button">Evento anterior</button>
+                <button id="replay-compare-next" type="button">Siguiente evento</button>
+              </div>
+              <div id="replay-compare-axis" aria-label="Ventana del historial en milisegundos"></div>
+              <ul id="replay-compare-lanes" aria-label="Posiciones registradas por cliente"></ul>
+            </div>
+          </details>
+          <section id="replay-operation" hidden aria-label="Recorrido de la operación">
+            <div class="compare-actions">
+              <button id="replay-operation-prev" type="button">Observación anterior</button>
+              <button id="replay-operation-next" type="button">Siguiente observación</button>
+            </div>
+            <p id="replay-operation-event" class="inspector-note"></p>
+            <p id="replay-operation-result" class="inspector-note"></p>
+            <p class="inspector-note">Las estelas marcan envíos, generaciones u ofertas observadas. La recepción se acredita en la lista.</p>
+          </section>
+          <p id="replay-note" class="inspector-note" role="status"></p>
+          <details id="replay-pending" hidden>
+            <summary>Recorrido por vecino y tramos sin evidencia</summary>
+            <ul id="replay-pending-list" class="inspector-note"></ul>
+          </details>
+          <ol id="replay-events" class="inspector-note"></ol>
+          <button id="replay-events-more" type="button" hidden>Más observaciones</button>
+        </section>
+      </aside>
+    </main>
+    <dialog id="study" aria-labelledby="study-title">
+      <div class="dialog-heading">
+        <h2 id="study-title">Historial</h2>
+        <form method="dialog"><button type="submit">Cerrar</button></form>
+      </div>
+      <p id="history-status" class="muted" role="status"></p>
+      <div class="study-results">
+        <table id="study-table"><thead><tr><th>Sesión</th><th>N / V / I</th><th>Estado</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="history-links">
+        <a href="/api/study.csv" id="study-csv" download>Descargar CSV</a>
+        <button id="import-from-history" type="button">Importar informes JSON</button>
+      </div>
+    </dialog>
+    <dialog id="storage" aria-labelledby="storage-title">
+      <div class="dialog-heading">
+        <h2 id="storage-title">Almacenamiento</h2>
+        <form method="dialog"><button type="submit">Cerrar</button></form>
+      </div>
+      <p id="storage-space" class="muted"></p>
+      <div class="storage-actions">
+        <button id="storage-old" type="button">Borrar grabaciones antiguas</button>
+      </div>
+      <p id="storage-state" class="muted" role="status"></p>
+      <div class="storage-list" id="storage-list"></div>
+      <section id="storage-confirm" class="storage-confirm" hidden aria-labelledby="storage-confirm-title">
+        <h3 id="storage-confirm-title"></h3>
+        <p id="storage-confirm-copy"></p>
+        <div class="storage-actions">
+          <button id="storage-cancel" type="button">Cancelar</button>
+          <button id="storage-apply" type="button" class="danger">Confirmar borrado</button>
+        </div>
+      </section>
+    </dialog>
+    <dialog id="saturation" aria-labelledby="saturation-title">
+      <div class="dialog-heading"><h2 id="saturation-title">Banco de saturación</h2><form method="dialog"><button>Cerrar</button></form></div>
+      <details id="lab-panel">
+        <summary>Laboratorio LAN · cinco generadores</summary>
+        <form id="lab-settings">
+          <div class="parameters">
+            <label>IPv4 del servidor<input name="host" required placeholder="IPv4 LAN actual"></label>
+            <label>Procesos PC1 a PC5<input name="processes" required placeholder="2,2,2,2,2"></label>
+            <label>Repeticiones por nivel<input name="repeats" type="number" min="1" max="20" required></label>
+            <label>N para comparar workers<input name="workers_n" type="number" min="100" step="50" required></label>
+            <label>Refinamiento desde<input name="lower" type="number" min="100" step="50" required></label>
+            <label>Refinamiento hasta<input name="upper" type="number" min="100" step="50" required></label>
+            <label>Paso<input name="increment" type="number" min="100" step="50" required></label>
+          </div>
+          <label>Cuotas por N, en orden PC1 a PC5<textarea name="quotas" rows="3" placeholder="200000: 50000,40000,40000,40000,30000"></textarea></label>
+          <button type="submit">Guardar configuración</button>
+        </form>
+        <div class="workflow-row">
+          <label>Campaña <select id="lab-suite">
+            <option value="A">A · Aceptación</option><option value="B">B · Clientes N</option>
+            <option value="C">C · Grupo V</option><option value="D">D · Iteraciones I</option>
+            <option value="E">E · Workers</option><option value="F">F · Refinamiento</option>
+          </select></label>
+          <a href="/api/lab.csv" download>Exportar CSV del laboratorio</a>
+        </div>
+        <p id="lab-status" role="status"></p>
+        <div id="lab-levels"></div>
+        <div class="workflow-row"><label>Gráfica <select id="lab-metric"></select></label>
+          <button id="lab-export" type="button" disabled>Exportar SVG</button></div>
+        <div id="lab-graph"></div>
+      </details>
+      <h3>Banco local</h3>
+      <form id="saturation-form">
+        <div class="parameters">
+          <label>Clientes N<input name="n" type="number" min="1" required></label>
+          <label>Grupo V<select name="v"><option>25</option><option selected>50</option><option>75</option><option>100</option><option>125</option><option>150</option><option>175</option><option>200</option><option>225</option><option>250</option><option>300</option></select></label>
+          <label>Iteraciones I<select name="i"><option>1</option><option>2</option><option>3</option><option selected>5</option><option>10</option></select></label>
+          <label>Generadores<input name="generators" type="number" min="1" max="16" value="2" required></label>
+        </div>
+        <p class="muted">Laboratorio local · 6 workers · 1 CPU por generador · sin grabación</p>
+        <button type="submit">Ejecutar un nivel</button>
+        <p id="saturation-status" role="status"></p>
+      </form>
+      <h3>Iteraciones expiradas sobre iniciadas</h3>
+      <p class="muted">Completadas y expiradas sobre iniciadas. Integridad sobre previstas. CPU en % de un núcleo y RSS en MiB.</p>
+      <div id="saturation-chart"></div>
+    </dialog>
+    <dialog id="result-resources" aria-labelledby="resources-title">
+      <div class="dialog-heading"><h2 id="resources-title">Recursos</h2><form method="dialog"><button>Cerrar</button></form></div>
+      <p id="resources-note" class="muted" role="status"></p>
+      <div id="resources-selectors" hidden>
+        <label>Equipo <select id="resources-domain"></select></label>
+        <label>Componente <select id="resources-component"></select></label>
+      </div>
+      <p id="resources-pressure" class="muted"></p>
+      <dl id="resources-capacity"></dl>
+      <table id="resources-summary" hidden><thead><tr><th>Medición</th><th>Media</th><th>Pico</th></tr></thead><tbody></tbody></table>
+      <div id="resources-series"></div>
+      <details id="resources-preflight" hidden><summary>Preflight de memoria</summary><dl></dl></details>
+    </dialog>
+    <dialog id="result-graphs" aria-labelledby="graphs-title">
+      <div class="dialog-heading">
+        <h2 id="graphs-title">Gráficas</h2>
+        <form method="dialog"><button type="submit">Cerrar</button></form>
+      </div>
+      <p id="graphs-session" class="muted"></p>
+      <div id="graphs-content" class="graphs-grid"></div>
+      <details><summary>Informe de la ejecución</summary><dl id="study-detail"></dl></details>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

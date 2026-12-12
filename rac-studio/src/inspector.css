@@ -1,0 +1,35 @@
+.inspector-toggle { margin-left: auto; }
+.inspector-toggle + .frame-counter { margin-left: 0; }
+.inspector-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.inspector-header h2, .inspector-header h3 { margin: 0; }
+.inspector-header button { white-space: nowrap; }
+.inspector-import { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px; }
+.inspector-note { font-size: 11px; line-height: 1.5; color: #bbb7af; overflow-wrap: anywhere; }
+.inspector-summary { margin: 12px 0; padding: 0; font-size: 11px; }
+.inspector-summary div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; margin-bottom: 5px; }
+.inspector-summary div:first-child { display: block; }
+.inspector-summary div:first-child dt { margin-bottom: 3px; }
+.inspector-summary div:first-child dd { text-align: left; }
+.inspector-summary dt { color: #bbb7af; }
+.inspector-summary dd { margin: 0; font-family: var(--mono); text-align: right; overflow-wrap: anywhere; max-width: 100%; }
+.inspector-issues { font-size: 11px; color: #ddc7a8; }
+.inspector-issues summary { cursor: pointer; }
+.inspector-issues ul { padding-left: 1.25rem; line-height: 1.5; }
+.inspector-list { margin: 7px 0 0; max-height: 175px; overflow-y: auto; list-style: none; padding: 0; }
+.inspector-list li + li { margin-top: 4px; }
+.inspector-list button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 5px; text-align: left; }
+.inspector-list button span { color: #ddc7a8; font: 10px var(--mono); }
+.inspector-list button[aria-pressed="true"] { border-color: #aa8361; background: #2e251d; }
+.inspector-pages { display: flex; justify-content: space-between; align-items: center; gap: 5px; margin-top: 6px; font: 10px var(--mono); }
+#run-inspector h3 { font-size: 12px; }
+.inspector-case { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.inspector-case .inspector-summary div { display: grid; }
+.inspector-case .inspector-summary div:first-child dd { text-align: right; }
+.inspector-case .emitter { color: #ff858c; }
+.inspector-case .pending { color: #ffbf74; }
+#run-pending-ids { max-height: 86px; overflow: auto; }
+.run-unavailable { position: absolute; top: 43%; left: 30px; right: 20px; color: var(--dim); font-size: 13px; }
+@media (max-width: 470px) {
+  .inspector-toggle { min-height: 26px; padding-inline: 5px; }
+  .inspector-toggle + .frame-counter { margin-left: 0; }
+}
